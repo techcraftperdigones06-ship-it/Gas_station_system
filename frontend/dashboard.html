@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — GasStation Pro</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-brand">
+    <div class="logo-icon">⛽</div>
+    <h1>GAS<span>PRO</span></h1>
+  </div>
+  <div class="header-right">
+    <div class="header-user">
+      <span class="dot"></span>
+      <span id="headerUser">Manager</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">⏻ Logout</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-label">Navigation</div>
+    <a class="nav-item active" href="dashboard.html">
+      <span class="icon">📊</span> Dashboard
+    </a>
+    <a class="nav-item" href="fuel.html">
+      <span class="icon">⛽</span> Fuel Types
+    </a>
+    <a class="nav-item" href="transactions.html">
+      <span class="icon">📋</span> Transactions
+    </a>
+    <a class="nav-item" href="cashier.html">
+      <span class="icon">🧾</span> Cashier POS
+    </a>
+    <div class="sidebar-label" style="margin-top:16px;">Reports</div>
+    <a class="nav-item" onclick="generateReport()" href="#">
+      <span class="icon">📁</span> Export Report
+    </a>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-title">Manager Dashboard</div>
+    <div class="page-subtitle">REAL-TIME OVERVIEW · AUTO-REFRESH EVERY 30S</div>
+
+    <!-- SALES STATS -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-icon">💰</span>
+        <div class="stat-label">Sales Today</div>
+        <div class="stat-value text-accent" id="sales">₱0</div>
+        <div class="stat-badge info">↑ Live</div>
+      </div>
+      <div class="stat-card blue">
+        <span class="stat-icon">⛽</span>
+        <div class="stat-label">Liters Sold</div>
+        <div class="stat-value" id="liters">0 L</div>
+        <div class="stat-badge info">Today</div>
+      </div>
+      <div class="stat-card green">
+        <span class="stat-icon">🧾</span>
+        <div class="stat-label">Transactions</div>
+        <div class="stat-value" id="transactions">0</div>
+        <div class="stat-badge ok">Active</div>
+      </div>
+      <div class="stat-card" id="alertCard">
+        <span class="stat-icon">📡</span>
+        <div class="stat-label">System Status</div>
+        <div class="stat-value" style="font-size:18px;" id="alertStatus">—</div>
+        <div class="stat-badge ok" id="alertBadge">Checking...</div>
+      </div>
+    </div>
+
+    <!-- FUEL INVENTORY -->
+    <div class="panel fade-in">
+      <div class="panel-header">
+        <div class="panel-title">⛽ Fuel Inventory</div>
+        <a href="fuel.html" class="btn btn-secondary btn-sm">Manage →</a>
+      </div>
+      <div class="panel-body">
+        <div id="fuelInventory" class="stats-grid"></div>
+      </div>
+    </div>
+
+    <!-- QUICK ACTIONS -->
+    <div class="panel fade-in">
+      <div class="panel-header">
+        <div class="panel-title">⚡ Quick Actions</div>
+      </div>
+      <div class="panel-body" style="display:flex; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="window.location.href='fuel.html'">
+          ⛽ Manage Fuel Types
+        </button>
+        <button class="btn btn-secondary" onclick="window.location.href='transactions.html'">
+          📋 View Transactions
+        </button>
+        <button class="btn btn-secondary" onclick="window.location.href='cashier.html'">
+          🧾 Open Cashier POS
+        </button>
+        <button class="btn btn-secondary" onclick="generateReport()">
+          📁 Export Report
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function loadDashboard() {
+  try {
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (!user || user.role !== "manager") {
+      alert("Access denied");
+      window.location.href = "login.html"; return;
+    }
+    if (user.name) document.getElementById('headerUser').textContent = user.name;
+
+    const salesRes = await fetch("http://localhost:5000/api/sales/summary");
+    const salesData = await salesRes.json();
+    document.getElementById("sales").innerText = "₱" + (salesData.totalSales || 0).toLocaleString();
+    document.getElementById("liters").innerText = (salesData.totalLiters || 0) + " L";
+    document.getElementById("transactions").innerText = salesData.totalTransactions || 0;
+
+    const invRes = await fetch("http://localhost:5000/api/inventory");
+    const invData = await invRes.json();
+
+    // Build fuel cards
+    const grid = document.getElementById('fuelInventory');
+    grid.innerHTML = '';
+    let hasLow = false;
+
+    invData.forEach(fuel => {
+      const max = 5000;
+      const pct = Math.min(100, Math.round((fuel.stock_liters / max) * 100));
+      const barClass = pct > 50 ? 'high' : pct > 20 ? 'medium' : 'low';
+      const isLow = fuel.stock_liters < 150;
+      if (isLow) hasLow = true;
+
+      grid.innerHTML += `
+        <div class="stat-card ${isLow ? 'red' : ''}">
+          <div class="stat-label">${fuel.name}</div>
+          <div class="stat-value ${isLow ? 'text-red' : 'text-green'}">${fuel.stock_liters.toLocaleString()} L</div>
+          <div class="stat-label" style="margin-top:4px;">₱${fuel.price_per_liter}/L</div>
+          <div class="fuel-bar-wrap">
+            <div class="fuel-bar ${barClass}" style="width:${pct}%"></div>
+          </div>
+          <div class="stat-badge ${isLow ? 'warn' : 'ok'}" style="margin-top:8px;">
+            ${isLow ? '⚠ LOW STOCK' : '✓ OK — ' + pct + '%'}
+          </div>
+        </div>`;
+    });
+
+    // Alert card
+    document.getElementById('alertStatus').textContent = hasLow ? 'LOW STOCK' : 'ALL OK';
+    document.getElementById('alertBadge').textContent = hasLow ? '⚠ Action Required' : '✓ Normal';
+    document.getElementById('alertBadge').className = `stat-badge ${hasLow ? 'warn' : 'ok'}`;
+    if (hasLow) document.getElementById('alertCard').style.setProperty('--border-top', 'var(--red)');
+
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to load dashboard data', 'error');
+  }
+}
+
+function generateReport() {
+  window.open("http://localhost:5000/api/sales/report");
+}
+
+function logout() {
+  localStorage.clear();
+  window.location.href = "login.html";
+}
+
+loadDashboard();
+setInterval(loadDashboard, 30000);
+</script>
+</body>
+</html>
