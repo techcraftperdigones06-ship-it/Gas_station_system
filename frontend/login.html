@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GasStation Pro — Login</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .login-page::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.3;
+    }
+    .divider-text {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.15em;
+      margin: 20px 0;
+      position: relative;
+    }
+    .divider-text::before, .divider-text::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 35%;
+      height: 1px;
+      background: var(--border);
+    }
+    .divider-text::before { left: 0; }
+    .divider-text::after { right: 0; }
+    .login-footer {
+      text-align: center;
+      margin-top: 28px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+  </style>
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card fade-in">
+    <div class="login-logo">
+      <div class="icon-wrap">⛽</div>
+      <h2>GASSTATION <span class="text-accent">PRO</span></h2>
+      <p>Fuel Management System</p>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input id="email" type="email" class="form-control" placeholder="manager@email.com">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input id="password" type="password" class="form-control" placeholder="••••••••">
+    </div>
+
+    <button class="btn btn-primary btn-full btn-lg" onclick="login()" style="margin-top:8px;">
+      🔐 Sign In
+    </button>
+
+    <div class="login-error" id="error">
+      ⚠ Invalid credentials. Please try again.
+    </div>
+
+    <div class="login-footer">
+      GasStation Pro v2.0 &nbsp;·&nbsp; © 2026
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/auth.js"></script>
+<script>
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Override login error display if auth.js uses getElementById('error')
+const origLogin = window.login;
+</script>
+</body>
+</html>
