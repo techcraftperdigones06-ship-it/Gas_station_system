@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fuel Management — GasStation Pro</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .fuel-form-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .selected-row { background: var(--accent-soft) !important; }
+    .selected-row td { color: var(--text-primary) !important; border-color: rgba(249,115,22,0.15) !important; }
+    @media (max-width: 768px) {
+      .fuel-form-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body onload="loadFuel()">
+
+<header>
+  <div class="header-brand">
+    <div class="logo-icon">⛽</div>
+    <h1>GAS<span>PRO</span></h1>
+  </div>
+  <div class="header-right">
+    <div class="header-user"><span class="dot"></span><span>Manager</span></div>
+    <a href="login.html" class="btn btn-ghost btn-sm">⏻ Logout</a>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-label">Navigation</div>
+    <a class="nav-item" href="dashboard.html"><span class="icon">📊</span> Dashboard</a>
+    <a class="nav-item active" href="fuel.html"><span class="icon">⛽</span> Fuel Types</a>
+    <a class="nav-item" href="transactions.html"><span class="icon">📋</span> Transactions</a>
+    <a class="nav-item" href="cashier.html"><span class="icon">🧾</span> Cashier POS</a>
+  </nav>
+
+  <main class="main">
+    <div class="page-title">Fuel Management</div>
+    <div class="page-subtitle">ADD · EDIT · DELETE FUEL TYPES</div>
+
+    <div class="fuel-form-layout">
+      <!-- FORM -->
+      <div class="panel fade-in">
+        <div class="panel-header">
+          <div class="panel-title" id="formTitle">➕ Add Fuel Type</div>
+        </div>
+        <div class="panel-body">
+          <input type="hidden" id="fuelId">
+
+          <div class="form-group">
+            <label class="form-label">Fuel Name</label>
+            <input id="name" class="form-control" placeholder="e.g. Diesel, Gasoline">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Price per Liter (₱)</label>
+            <input id="price" type="number" class="form-control" placeholder="0.00" step="0.01">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Stock (Liters)</label>
+            <input id="stock" type="number" class="form-control" placeholder="0" step="1">
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:8px;">
+            <button class="btn btn-primary" style="flex:1" onclick="addFuel()" id="btnAdd">➕ Add Fuel</button>
+            <button class="btn btn-secondary" style="flex:1" onclick="updateFuel()" id="btnUpdate" disabled>💾 Update</button>
+          </div>
+          <button class="btn btn-ghost btn-full" onclick="clearForm()" style="margin-top:8px;">✕ Clear Form</button>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="panel fade-in">
+        <div class="panel-header">
+          <div class="panel-title">⛽ Fuel Inventory</div>
+          <button class="btn btn-secondary btn-sm" onclick="loadFuel()">↻ Refresh</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="table">
+            <thead>
+              <tr>
+                <th>#ID</th>
+                <th>Name</th>
+                <th>Price/L</th>
+                <th>Stock</th>
+                <th>Level</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function loadFuel() {
+  try {
+    const res = await fetch("http://localhost:5000/api/fuel");
+    const data = await res.json();
+    const tbody = document.querySelector("#table tbody");
+    tbody.innerHTML = "";
+    data.forEach(fuel => {
+      const max = 5000;
+      const pct = Math.min(100, Math.round((fuel.stock_liters / max) * 100));
+      const barClass = pct > 50 ? 'high' : pct > 20 ? 'medium' : 'low';
+      const badge = pct <= 5 ? `<span class="badge badge-red">Critical</span>` :
+                    pct <= 20 ? `<span class="badge badge-yellow">Low</span>` :
+                    `<span class="badge badge-green">OK</span>`;
+      tbody.innerHTML += `
+        <tr onclick="selectFuel(${fuel.id}, '${fuel.name}', ${fuel.price_per_liter}, ${fuel.stock_liters}, this)" style="cursor:pointer">
+          <td class="text-accent mono">#${fuel.id}</td>
+          <td class="fw-bold" style="color:var(--text-primary)">${fuel.name}</td>
+          <td class="mono text-green">₱${fuel.price_per_liter}</td>
+          <td class="mono">${fuel.stock_liters.toLocaleString()} L</td>
+          <td style="min-width:100px;">
+            ${badge}
+            <div class="fuel-bar-wrap" style="margin-top:6px;">
+              <div class="fuel-bar ${barClass}" style="width:${pct}%"></div>
+            </div>
+          </td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="deleteFuel(${fuel.id}); event.stopPropagation();">🗑 Delete</button>
+          </td>
+        </tr>`;
+    });
+  } catch (err) {
+    showToast('Cannot load fuel data', 'error');
+  }
+}
+
+async function addFuel() {
+  const name = document.getElementById("name").value.trim();
+  const price = document.getElementById("price").value;
+  const stock = document.getElementById("stock").value;
+  if (!name || !price || !stock) { showToast('Fill in all fields', 'error'); return; }
+  await fetch("http://localhost:5000/api/fuel", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, price_per_liter: Number(price), stock_liters: Number(stock) })
+  });
+  showToast(`Fuel "${name}" added!`, 'success');
+  clearForm();
+  loadFuel();
+}
+
+async function deleteFuel(id) {
+  if (!confirm('Delete this fuel type?')) return;
+  await fetch(`http://localhost:5000/api/fuel/${id}`, { method: "DELETE" });
+  showToast('Fuel type deleted', 'info');
+  loadFuel();
+}
+
+async function updateFuel() {
+  const id = document.getElementById("fuelId").value;
+  const name = document.getElementById("name").value.trim();
+  const price = document.getElementById("price").value;
+  const stock = document.getElementById("stock").value;
+  if (!id) { showToast('Select a fuel first', 'error'); return; }
+  await fetch(`http://localhost:5000/api/fuel/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, price_per_liter: Number(price), stock_liters: Number(stock) })
+  });
+  showToast('Fuel updated!', 'success');
+  clearForm();
+  loadFuel();
+}
+
+function selectFuel(id, name, price, stock, row) {
+  document.getElementById("fuelId").value = id;
+  document.getElementById("name").value = name;
+  document.getElementById("price").value = price;
+  document.getElementById("stock").value = stock;
+  document.getElementById("formTitle").textContent = `✏️ Editing: ${name}`;
+  document.getElementById("btnUpdate").disabled = false;
+  document.querySelectorAll("#table tbody tr").forEach(r => r.classList.remove('selected-row'));
+  row.classList.add('selected-row');
+}
+
+function clearForm() {
+  document.getElementById("fuelId").value = "";
+  document.getElementById("name").value = "";
+  document.getElementById("price").value = "";
+  document.getElementById("stock").value = "";
+  document.getElementById("formTitle").textContent = "➕ Add Fuel Type";
+  document.getElementById("btnUpdate").disabled = true;
+  document.querySelectorAll("#table tbody tr").forEach(r => r.classList.remove('selected-row'));
+}
+</script>
+</body>
+</html>
